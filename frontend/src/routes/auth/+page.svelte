@@ -10,8 +10,17 @@
     let error = $state('');
     let loading = $state(false);
 
+    function isStrongPassword(pw: string) {
+        return /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/.test(pw);
+    }
+
     async function submit() {
         error = '';
+        if (mode === 'register' && !isStrongPassword(password)) {
+            error = 'Password must be ≥8 chars, include letters and numbers';
+            return;
+        }
+        
         loading = true;
         try {
             if (mode === 'login') {

@@ -3,6 +3,7 @@
     import { page } from '$app/state';
     import { getUser, avatarUrl } from '$lib/api';
     import type { User } from '$lib/types';
+    import { currentUser } from '$lib/auth';
 
     let user = $state<User | null>(null);
     let notFound = $state(false);
@@ -29,10 +30,16 @@
             <span class="badge">admin</span>
         {/if}
 
-        <div class="bio">{@html user.bio}</div>
+        <div class="bio">{user.bio}</div>
+        
 
         <div class="actions">
-            <a href={`/user/${user.id}/edit`}><button class="secondary">Edit Profile</button></a>
+            {#if $currentUser && ($currentUser.id === user.id || $currentUser.is_admin)}
+                <a href={`/user/${user.id}/edit`}>
+                    <button class="secondary">Edit Profile</button>
+                </a>
+            {/if}
+            <!-- <a href={`/user/${user.id}/edit`}><button class="secondary">Edit Profile</button></a> -->
         </div>
     </div>
 

@@ -1,12 +1,16 @@
 import hashlib
 import sqlite3
 import os
+import bcrypt
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "..", "db", "database.db")
 
 
 def md5(password: str) -> str:
     return hashlib.md5(password.encode()).hexdigest()
+
+def bc(password: str) -> str:
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 USERS = [
     ("test", "supersecrepassword", "Test user", 0, "dummy.webp"),
@@ -38,20 +42,20 @@ def seed(db_path: str = DB_PATH):
     cur = conn.cursor()
 
     print("CLEARING existing data")
-    cur.execute("DELETE FROM logs")
+    # cur.execute("DELETE FROM logs")
     cur.execute("DELETE FROM posts")
     cur.execute("DELETE FROM users")
-    cur.execute("DELETE FROM sqlite_sequence WHERE name IN ('users', 'posts', 'logs')")
+    cur.execute("DELETE FROM sqlite_sequence WHERE name IN ('users', 'posts')")
 
     print("INSERTING users")
     user_ids = {}
     for username, password, bio, is_admin, profile_pic in USERS:
         cur.execute(
             "INSERT INTO users (username, password_hash, bio, is_admin, profile_pic) VALUES (?, ?, ?, ?, ?)",
-            (username, md5(password), bio, is_admin, profile_pic),
+            (username, bc(password), bio, is_admin, profile_pic),
         )
         user_ids[username] = cur.lastrowid
-        print(f"{username} -> {md5(password)} (pwd: {password})")
+        print(f"{username} -> {bc(password)} (pwd: {password})")
 
     print("INSERTING POSTS")
     for username, content in POSTS:

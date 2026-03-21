@@ -1,9 +1,9 @@
 from fastapi import Request
-from .db import get_db
+from .db import get_log_db
 
 
 def log_action(user_id, action, details, request: Request):
-    db = get_db()
+    db = get_log_db()
     ip = request.client.host if request.client else "unknown"
 
     # technically no sqli? but still breakable somehow?

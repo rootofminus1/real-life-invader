@@ -1,11 +1,12 @@
 from fastapi import FastAPI, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
-from .db import get_db
+from .db import get_db, get_log_db
 from .logging import log_action
 import hashlib
 import shutil
 import os
+import bcrypt
 
 app = FastAPI()
 
@@ -40,18 +41,21 @@ async def login(request: Request):
     username = data.get("username")
     password = data.get("password")
 
-    password_hash = hashlib.md5(password.encode()).hexdigest()
+    cursor = db.cursor()
+    cursor.execute("SELECT * FROM users WHERE username = ?", (username,))
+    user = cursor.fetchone()
 
-    query = f"""SELECT * FROM users WHERE username = '{username}' AND password_hash = '{password_hash}'"""
-    user = db.execute(query).fetchone()
-
-    if not user:
+    if not user or not bcrypt.checkpw(password.encode(), user["password_hash"].encode()):
         return {"error": "invalid credentials"}
 
     log_action(user["id"], "login", f"username={username}", request)
 
     response = JSONResponse(dict(user))
-    response.set_cookie(key="user_id", value=str(user["id"]))
+    response.set_cookie(
+        key="user_id", 
+        value=str(user["id"]),
+        samesite="strict"
+    )
     return response
 
 
@@ -67,6 +71,10 @@ async def logout(request: Request):
 
 @app.post("/users/me/delete")
 async def delete_me(request: Request):
+    origin = request.headers.get("origin")
+    if origin != "http://localhost:5173":
+        return {"error": "invalid origin"}
+
     user = get_current_user(request)
     if not user:
         return {"error": "not logged in"}
@@ -92,7 +100,8 @@ async def register(request: Request):
     username = data.get("username")
     password = data.get("password")
 
-    password_hash = hashlib.md5(password.encode()).hexdigest()
+    # password_hash = hashlib.md5(password.encode()).hexdigest()
+    password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
     query = f"""
         INSERT INTO users (username, password_hash)
@@ -148,6 +157,10 @@ def get_user(user_id: str, request: Request):
     if user:
         user_id_to_log = user["id"]
 
+    # db = get_db()
+    # cursor = db.cursor()
+    # cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))  
+    # row = cursor.fetchone()
     db = get_db()
     query = f"SELECT * FROM users WHERE id = {user_id}"
     row = db.execute(query).fetchone()
@@ -161,10 +174,17 @@ def get_user(user_id: str, request: Request):
 
 @app.post("/users/{user_id}/edit")
 async def edit_user(user_id: str, request: Request):
+    current_user = get_current_user(request)
+    if not current_user:
+        return {"error": "not logged in"}
+
+    if current_user["id"] != int(user_id) and not current_user["is_admin"]:
+        return {"error": "unauthorized"}
+
     data = await request.json()
     db = get_db()
 
-    bio        = data.get("bio", "").replace("'", "''")
+    bio = data.get("bio", "").replace("'", "''")
     custom_css = data.get("custom_css", "").replace("'", "''")
     profile_pic = data.get("profile_pic", "").replace("'", "''")
 
@@ -226,7 +246,14 @@ async def create_post(request: Request):
 
 @app.get("/logs")
 def get_logs(request: Request):
-    db = get_db()
+    current_user = get_current_user(request)
+    if not current_user:
+        return {"error": "not logged in"}
+
+    if not current_user["is_admin"]:
+        return {"error": "unauthorized"}
+
+    db = get_log_db()
     rows = db.execute(
         "SELECT * FROM logs ORDER BY created_at DESC LIMIT 200"
     ).fetchall()
@@ -262,7 +289,14 @@ def get_users(request: Request):
 
 @app.delete("/logs")
 def delete_logs(request: Request):
-    db = get_db()
+    current_user = get_current_user(request)
+    if not current_user:
+        return {"error": "not logged in"}
+
+    if not current_user["is_admin"]:
+        return {"error": "unauthorized"}
+
+    db = get_log_db()
     db.execute("DELETE FROM logs")
     db.execute("DELETE FROM sqlite_sequence WHERE name = 'logs'")
     db.commit()

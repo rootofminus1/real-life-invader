@@ -89,7 +89,7 @@
                     <a href={`/user/${post.user_id}`} class="username">{post.username}</a>
                     <span class="timestamp">{new Date(post.created_at).toLocaleString()}</span>
                 </div>
-                <p class="content">{@html renderMarkdown(post.content)}</p>
+                <p class="content">{renderMarkdown(post.content)}</p>
             </div>
         </div>
     {/each}

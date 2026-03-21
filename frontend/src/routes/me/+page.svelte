@@ -53,7 +53,7 @@
             <span class="badge">admin</span>
         {/if}
 
-        <div class="bio">{@html user.bio}</div>
+        <div class="bio">{user.bio}</div>
 
         <div class="actions">
             <a href="/me/edit"><button>Edit Profile</button></a>
